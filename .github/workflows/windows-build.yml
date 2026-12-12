@@ -65,6 +65,10 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          # Pin a known stable command-line tools package rather than relying on
+          # the action's moving default version.
+          cmdline-tools-version: '12266719'
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android

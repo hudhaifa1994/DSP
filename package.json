@@ -14,6 +14,7 @@
     "test:e2e:install": "playwright install chromium",
     "test:watch": "vitest",
     "tauri": "tauri",
+    "icons:generate": "tauri icon assets/app-icon.png --output src-tauri/icons",
     "build:windows:setup": "tauri build --bundles nsis",
     "build:android:init": "tauri android init --ci --skip-targets-install",
     "build:android:apk": "tauri android build --apk --debug --target aarch64 --ci"

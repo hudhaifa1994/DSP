@@ -75,7 +75,7 @@ jobs:
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           test -x "$SDKMANAGER" || { echo "sdkmanager not found under $SDK_ROOT/cmdline-tools"; exit 1; }
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --licenses < <(yes)
           test -d "$SDK_ROOT/platforms/android-35"
           test -d "$SDK_ROOT/build-tools/35.0.0"
           NDK_PATH="${ANDROID_NDK:-}"

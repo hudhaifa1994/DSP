@@ -99,7 +99,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          npm run build:android:apk -- -- --stacktrace --info > /tmp/android-apk-build.log 2>&1
+          npm run build:android:apk > /tmp/android-apk-build.log 2>&1
           status=$?
           cat /tmp/android-apk-build.log
           if [ "$status" -ne 0 ]; then

@@ -17,7 +17,7 @@ Install current Rust stable, Visual Studio C++ Build Tools, WebView2, and the Ta
 
 ## Android APK build
 
-On a host with Rust stable, Java 17, Android SDK Platform 35, Build Tools 35, and NDK 27.2 installed and configured (`ANDROID_HOME`, `NDK_HOME`), run:
+On a host with Rust stable, Java 17, Android SDK Platform 35, Build Tools 35, and NDK 27.3 installed and configured (`ANDROID_HOME`, `NDK_HOME`), run:
 
 ```sh
 npm ci

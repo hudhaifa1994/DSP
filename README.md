@@ -21,7 +21,7 @@ Windows NSIS Setup.exe (run on Windows with Rust/Tauri prerequisites):
 npm run build:windows:setup
 ```
 
-Android arm64 APK (run with Rust, Java 17, Android SDK Platform 35 and NDK 27.2 installed):
+Android arm64 debug APK (run with Rust, Java 17, Android SDK Platform 35 and NDK 27.3 installed):
 
 ```sh
 npm run build:android:init
@@ -29,7 +29,7 @@ node scripts/patch-android-manifest.mjs
 npm run build:android:apk
 ```
 
-`windows-build.yml` also produces unsigned Windows Setup/MSI and Android APK CI artifacts. Portable packaging and signing are not configured. No EXE or APK was generated in this sandbox: a direct Windows build and Android initialization were attempted but both stopped at `cargo metadata` because Cargo is absent; Java, Android SDK and NDK are also absent. The Android UI is only responsively adapted, not yet device-QA tested.
+The `windows-build.yml` workflow has now completed successfully: it uploaded the unsigned Windows Setup/MSI bundle and an Android arm64 debug APK signed with Android's debug key. Artifacts are retained by GitHub Actions for 14 days. They are engineering/test builds only—not production-signed or device-tested. This sandbox cannot copy the binaries locally because GitHub's artifact download redirects to a storage host unavailable from this environment; download them from the successful Actions run. The Android UI is only responsively adapted, not yet device-QA tested.
 
 ## Current implemented workflow
 
@@ -46,6 +46,6 @@ npm run build:android:apk
 
 This is an initial working product foundation, not a claim that every item of the long brief is complete. Current export renders pages to raster artwork; PDF does not embed fonts or preserve vector text, and PDF/X, embedded ICC profiles, true CMYK conversion, foil, crop marks, and press calibration are not implemented. Full image retouching/filter tools, path boolean operations, robust nested groups, print-driver controls, worker-based bulk rendering, resumable bulk jobs, background removal, and a web-published certificate verification endpoint remain future work. Bulk generation creates a ZIP containing one raster-artwork PDF per input row, not a source project per recipient. The `.designstudio` file is now a ZIP containing a manifest and validated `project.json`; imported image data remains embedded in project JSON and can increase project size. Resumable bulk progress is in-memory for the current open session, not crash-recoverable. Custom fonts are browser/app-library registrations and do not install system-wide.
 
-The Rust/Tauri desktop build, installer, SQLite migration execution, and cross-restart native integration still require validation on a Windows build host. Core browser build, unit and SQLite-schema tests are available in this environment. Playwright E2E tests and the Windows packaging workflow are checked in, but were not verified here: the Playwright Chromium binary and Rust/Cargo are not installed. Avoid representing it as Windows-certified or a fully commercial print solution until the native workflow and export QA pass.
+The Rust/Tauri desktop installer and Android APK were built successfully in GitHub Actions; the E2E, unit and SQLite-schema checks also passed there. The installer has not been installed and smoke-tested on a clean Windows machine, and the APK has not been installed or tested on a physical Android device. Local Rust/Cargo, Android SDK and Chromium are unavailable in this sandbox. Avoid representing the builds as Windows-certified, Play-Store-ready, or a fully commercial print solution until signing, clean-device installation, and export QA pass.
 
 See `docs/architecture/overview.md`, `docs/user-guide/quick-start.md`, `docs/developer-guide/building.md`, and `THIRD_PARTY_LICENSES`.

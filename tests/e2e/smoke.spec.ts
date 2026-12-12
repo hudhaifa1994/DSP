@@ -21,7 +21,7 @@ test('home, template library, and editor save flow', async ({ page }) => {
 
 test('card templates provide Arabic RTL, English LTR, and bilingual layouts', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'English' }).first().click();
   await page.goto('/templates');
   await page.getByRole('button', { name: 'Cards', exact: true }).click();
 
@@ -35,7 +35,7 @@ test('card templates provide Arabic RTL, English LTR, and bilingual layouts', as
 
 test('English UI switches direction and renders navigation', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'English' }).first().click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('link', { name: 'Templates' })).toBeVisible();
 });

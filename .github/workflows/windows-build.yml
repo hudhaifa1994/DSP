@@ -112,7 +112,7 @@ jobs:
           exit "$status"
       - uses: actions/upload-artifact@v4
         with:
-          name: DesignStudioPro-Android-arm64-unsigned
+          name: DesignStudioPro-Android-arm64-debug
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14

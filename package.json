@@ -16,7 +16,7 @@
     "tauri": "tauri",
     "build:windows:setup": "tauri build --bundles nsis",
     "build:android:init": "tauri android init --ci --skip-targets-install",
-    "build:android:apk": "tauri android build --apk --target aarch64 --ci"
+    "build:android:apk": "tauri android build --apk --debug --target aarch64 --ci"
   },
   "dependencies": {
     "@fontsource/amiri": "^5.1.0",

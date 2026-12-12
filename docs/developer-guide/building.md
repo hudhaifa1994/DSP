@@ -26,7 +26,7 @@ node scripts/patch-android-manifest.mjs
 npm run build:android:apk
 ```
 
-The target is Android arm64 and the APK is an unsigned engineering artifact. The GitHub Actions workflow sets up the toolchain and uploads generated APKs. Install on a physical Android device and test startup, file pickers, SQLite, camera permission/QR scan, Arabic shaping, screen rotation and usability before public distribution. A Play Store release needs a protected signing key, signed AAB, privacy declarations and Play testing; do not distribute the unsigned CI APK as a production release.
+The target is Android arm64 and CI builds a debug APK signed with Android's debug key, for installation and engineering tests only. The GitHub Actions workflow uploads the APK artifact. Install on a physical Android device and test startup, file pickers, SQLite, camera permission/QR scan, Arabic shaping, screen rotation and usability before public distribution. A Play Store release needs a protected production signing key, signed AAB, privacy declarations and Play testing; do not distribute the debug CI APK as a production release.
 
 ## Tests
 

@@ -1,5 +1,5 @@
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TEMPLATES } from '../modules/templates/library';
 import { extractPlaceholders, replacePlaceholders, findDuplicates } from '../design-engine/bulk';
@@ -11,14 +11,29 @@ import { useEditorStore } from '../stores/editorStore';
 import { createObject } from '../types/design';
 import { renderPageToCanvas } from '../design-engine/fabricAdapter';
 import * as fabric from 'fabric';
+import { beginBulkJob, clearBulkJob, loadBulkJob, saveBulkOutput, type BulkJobSnapshot } from '../services/bulkJobStorage';
 
 type Row = Record<string, string>;
 export default function BulkPage() {
   const { t } = useTranslation(); const [rows, setRows] = useState<Row[]>([]); const [columns, setColumns] = useState<string[]>([]);
   const [sheetNames, setSheetNames] = useState<string[]>([]); const [sheet, setSheet] = useState(''); const [spreadsheetBuffer, setSpreadsheetBuffer] = useState<ArrayBuffer|null>(null); const [parsing, setParsing] = useState(false); const [parseTruncated, setParseTruncated] = useState(false);
   const [templateId, setTemplateId] = useState(TEMPLATES[0].id); const [progress, setProgress] = useState(0); const [running, setRunning] = useState(false); const [filenameTemplate, setFilenameTemplate] = useState('{{full_name}}'); const [mapping, setMapping] = useState<Record<string,string>>({});
-  const cancelRef=useRef(false); const jobRef=useRef<{zip:JSZip;next:number;signature:string;names:Record<string,number>}|null>(null);
+  const cancelRef=useRef(false); const jobRef=useRef<BulkJobSnapshot|null>(null);
   const setDoc = useEditorStore(s => s.setDoc);
+  useEffect(() => {
+    let active = true;
+    void loadBulkJob().then(saved => {
+      if (!active || !saved) return;
+      jobRef.current = saved.job;
+      setRows(saved.job.rows);
+      setColumns(saved.job.columns);
+      setMapping(saved.job.mapping);
+      setFilenameTemplate(saved.job.filenameTemplate);
+      setTemplateId(saved.job.templateId);
+      setProgress(saved.job.next);
+    }).catch(error => console.warn('Could not restore an interrupted bulk job', error));
+    return () => { active = false; };
+  }, []);
   const template = TEMPLATES.find(x => x.id === templateId) || TEMPLATES[0];
   const required = extractPlaceholders(template.build().pages.flatMap(p => p.objects.map(o => o.text || '')));
   const loadSheet = async (name: string, buffer = spreadsheetBuffer) => {
@@ -37,11 +52,16 @@ export default function BulkPage() {
   const generatePdf = async () => {
     if (!rows.length) return;
     const signature=`${templateId}:${rows.length}:${columns.join('|')}:${JSON.stringify(rows)}:${filenameTemplate}:${JSON.stringify(mapping)}`;
-    let job=jobRef.current;
-    if(!job||job.signature!==signature){job={zip:new JSZip(),next:0,signature,names:{}};jobRef.current=job;}
-    cancelRef.current=false;setRunning(true);setProgress(job.next);
-    const base = template.build(); const page = base.pages[0];
+    let job = jobRef.current;
     try {
+      if (!job || job.signature !== signature) {
+        await clearBulkJob();
+        job = { id: 'active', formatVersion: 1, signature, templateId, rows, columns, mapping, filenameTemplate, next: 0, names: {}, outputBytes: 0, updatedAt: new Date().toISOString() };
+        await beginBulkJob(job);
+        jobRef.current = job;
+      }
+      cancelRef.current=false;setRunning(true);setProgress(job.next);
+      const base = template.build(); const page = base.pages[0];
       for (let i = job.next; i < rows.length; i++) {
         const row = rows[i];
         const mapped = Object.fromEntries(required.map(key => { const col = mapping[key] || columns.find(c => c.toLowerCase() === key.toLowerCase()) || ''; return [key, row[col] || '']; }));
@@ -55,14 +75,19 @@ export default function BulkPage() {
         fc.dispose();
         const baseName=buildFilename(filenameTemplate,mapped,i);const duplicateCount=job.names[baseName]||0;job.names[baseName]=duplicateCount+1;
         const safeName=duplicateCount?`${baseName}-${String(duplicateCount+1).padStart(2,'0')}`:baseName;
-        job.zip.file(`${safeName}.pdf`, pdf.output('blob'));
-        job.next=i+1;setProgress(job.next);
+        await saveBulkOutput(job, { index: i, filename: `${safeName}.pdf`, blob: pdf.output('blob') });
+        setProgress(job.next);
         if(cancelRef.current)break;
         if (i % 3 === 0) await new Promise(r => setTimeout(r, 0));
       }
       if(job.next>=rows.length){
-        const archive = await job.zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(archive); a.download = `DesignStudio-Bulk-${Date.now()}.zip`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);jobRef.current=null;
+        const saved = await loadBulkJob();
+        if (!saved || saved.outputs.length !== rows.length) throw new Error('Some generated PDFs are missing from the recovery store');
+        const zip = new JSZip();
+        for (const output of saved.outputs) zip.file(output.filename, output.blob);
+        const archive = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        const url = URL.createObjectURL(archive);const a = document.createElement('a'); a.href = url; a.download = `DesignStudio-Bulk-${Date.now()}.zip`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+        await clearBulkJob();jobRef.current=null;
       }
     } catch (e) { alert(`Generation failed: ${String(e)}`); }
     finally { setRunning(false); }
@@ -70,7 +95,7 @@ export default function BulkPage() {
   const preview = () => { const d = template.build(); const row=rows[0]||{}; const mapped=Object.fromEntries(required.map(key=>{const col=mapping[key]||columns.find(c=>c.toLowerCase()===key.toLowerCase())||'';return [key,row[col]||'']})); for (const p of d.pages) for (const o of p.objects) if (o.text) o.text = replacePlaceholders(o.text, mapped); setDoc(d); };
   const dupes = required.filter(k => {const col=mapping[k]||columns.find(c=>c.toLowerCase()===k.toLowerCase());return !!col&&findDuplicates(rows.map(r=>r[col]||'')).length>0});
   const emptyCount = required.filter(k => { const col = mapping[k]||columns.find(c => c.toLowerCase() === k.toLowerCase()); return col && rows.some(r => !r[col]?.trim()); }).length;
-  return <div className="p-4 md:p-8 max-w-6xl mx-auto"><h1 className="text-2xl font-bold mb-2">{t('bulk')}</h1><p className="text-neutral-500 mb-6">Create a paginated PDF from XLSX, XLS or CSV data.</p>
+  return <div className="p-4 md:p-8 max-w-6xl mx-auto"><h1 className="text-2xl font-bold mb-2">{t('bulk')}</h1><p className="text-neutral-500 mb-2">Create a paginated PDF from XLSX, XLS or CSV data.</p><p className="text-xs text-neutral-500 mb-6">Progress and generated PDFs are saved locally after each row, so an interrupted job can resume after restarting the app. Recovery limits: 50 MB job data and 250 MB generated PDFs.</p>
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-6">
       <section className="border rounded p-4"><h2 className="font-bold mb-2">1. {t('templates')}</h2><select className="input w-full" value={templateId} onChange={e => setTemplateId(e.target.value)}>{TEMPLATES.map(x => <option key={x.id} value={x.id}>{x.nameAr} · {x.style}</option>)}</select>
       <h2 className="font-bold my-3">2. {t('selectFile')}</h2><input type="file" accept=".xlsx,.xls,.csv" onChange={onFile}/>{parsing&&<span className="ms-2 text-xs text-blue-600">Parsing in background…</span>}

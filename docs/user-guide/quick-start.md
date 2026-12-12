@@ -7,6 +7,6 @@
 5. For bulk certificates, prepare an XLSX/XLS/CSV table, choose a template, map its `{{field}}` placeholders to columns, preview a row, then generate a ZIP of individual PDFs. Completed rows are checkpointed locally so the job can resume after an app restart, within the documented local recovery limits.
 6. For a local verification registry, issue a record in Certificates. The QR encodes a local record identifier; it is not a public web verification link.
 
-Shift-select multiple objects, then use Group/Ungroup (Ctrl+G / Ctrl+Shift+G); grouped members are selected together when a member is clicked. Image crop/restore and brightness, contrast, saturation and blur controls are available in the properties panel.
+Shift-select multiple objects, then use Group/Ungroup (Ctrl+G / Ctrl+Shift+G); grouped members are selected together when a member is clicked. Image crop/restore, flat edge-background removal, and brightness, contrast, saturation and blur controls are available in the properties panel. Background removal is a simple local color-key operation; it is not AI segmentation and works best on solid backgrounds.
 
 Use the built-in Noto Naskh Arabic, Amiri, Cairo and Tajawal families for Arabic content. Always proof mixed Arabic/Latin text and dates before production.

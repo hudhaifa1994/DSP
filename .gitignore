@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+src-tauri/target/
+src-tauri/gen/
+.DS_Store
+Thumbs.db
+.env
+.env.*

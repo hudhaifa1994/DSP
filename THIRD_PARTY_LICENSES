@@ -1,0 +1,29 @@
+
+Design Studio Pro — Third-party licenses and asset provenance
+
+Application dependencies (license should be reconfirmed from the exact installed package release before redistribution):
+- React, React DOM — MIT
+- TypeScript — Apache-2.0
+- Vite — MIT
+- Tauri 2 / tauri-plugin-dialog — Apache-2.0 OR MIT
+- Fabric.js — MIT
+- Zustand — MIT
+- React Router — MIT
+- Lucide React — ISC
+- i18next / react-i18next — MIT
+- jsPDF — MIT
+- SheetJS Community Edition (xlsx) — Apache-2.0 (community distribution; review current upstream licensing terms)
+- QRCode — MIT
+- @zxing/browser — MIT (browser-side QR/barcode decoding)
+- file-saver — MIT
+- Tailwind CSS — MIT
+- Vitest / Testing Library / @playwright/test — MIT
+
+Bundled fonts are provided through Fontsource packages:
+Amiri, Cairo, Inter, Noto Kufi Arabic, Noto Naskh Arabic, Playfair Display, Rubik, and Tajawal. These families are distributed under the SIL Open Font License (OFL 1.1); upstream license files are included in each package. Preserve upstream copyright and OFL notices when redistributing font files.
+
+Icon assets in the starter library are original minimal SVGs or drawn from the Lucide design vocabulary. Lucide is ISC. Decorative frame/divider/seal starter marks are original and licensed MIT by this project.
+
+Templates are procedurally composed original artwork, with no third-party stock images. No commercial font, photo, or paid icon pack is bundled.
+
+This summary is informational; verify notices in the exact npm/Cargo lock-resolved packages before commercial distribution. Rust crate dependency notices should be generated using cargo-about (not available in the current build environment).

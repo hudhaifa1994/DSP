@@ -1,0 +1,8 @@
+
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Core app window permissions with narrow command scope",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:default"]
+}

@@ -7,11 +7,31 @@ use tauri::{Manager, State};
 struct AppDb(Mutex<Connection>);
 #[derive(Serialize)]
 struct ProjectRecord { id: String, title: String, updated_at: String, favorite: bool, category: String, document_json: String }
+const CURRENT_SCHEMA_VERSION: i64 = 1;
+const DATABASE_MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("database/schema.sql"))];
+
+fn apply_migrations(conn: &mut Connection) -> Result<(), String> {
+    conn.execute_batch("PRAGMA foreign_keys = ON;").map_err(|e| e.to_string())?;
+    let mut version = conn.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0)).map_err(|e| e.to_string())?;
+    if version > CURRENT_SCHEMA_VERSION {
+        return Err(format!("Database schema version {version} is newer than this app supports ({CURRENT_SCHEMA_VERSION})"));
+    }
+    for &(migration_version, sql) in DATABASE_MIGRATIONS {
+        if migration_version <= version { continue; }
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute_batch(sql).map_err(|e| format!("Database migration {migration_version} failed: {e}"))?;
+        tx.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (?1)", params![migration_version]).map_err(|e| e.to_string())?;
+        tx.pragma_update(None, "user_version", migration_version).map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| format!("Database migration {migration_version} could not commit: {e}"))?;
+        version = migration_version;
+    }
+    Ok(())
+}
+
 fn init_db(path: &PathBuf) -> Result<Connection, String> {
     if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
-    let conn = Connection::open(path).map_err(|e| e.to_string())?;
-    conn.execute_batch(include_str!("database/schema.sql")).map_err(|e| e.to_string())?;
-    conn.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (1)", []).map_err(|e| e.to_string())?;
+    let mut conn = Connection::open(path).map_err(|e| e.to_string())?;
+    apply_migrations(&mut conn)?;
     Ok(conn)
 }
 #[tauri::command]
@@ -117,4 +137,30 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![save_project_record, list_project_records, delete_project_record, backup_database, check_database_integrity, save_app_data, load_app_data])
         .run(tauri::generate_context!())
         .expect("error while running Design Studio Pro");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrations_initialize_once_and_record_schema_version() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        apply_migrations(&mut conn).unwrap();
+        let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap();
+        assert_eq!(version, CURRENT_SCHEMA_VERSION);
+        let applied: i64 = conn.query_row("SELECT COUNT(*) FROM schema_migrations WHERE version=1", [], |row| row.get(0)).unwrap();
+        assert_eq!(applied, 1);
+        apply_migrations(&mut conn).unwrap();
+        let rows: i64 = conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| row.get(0)).unwrap();
+        assert_eq!(rows, 1);
+    }
+
+    #[test]
+    fn rejects_a_database_created_by_a_newer_app() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION + 1).unwrap();
+        let error = apply_migrations(&mut conn).unwrap_err();
+        assert!(error.contains("newer than this app supports"));
+    }
 }

@@ -103,11 +103,12 @@ jobs:
           status=$?
           cat /tmp/android-apk-build.log
           if [ "$status" -ne 0 ]; then
-            while IFS= read -r line; do
-              escaped="${line//'%'/'%25'}"
-              escaped="${escaped//$'\r'/'%0D'}"
-              echo "::error file=.github/workflows/windows-build.yml,line=1::$escaped"
-            done < <(tail -n 60 /tmp/android-apk-build.log)
+            normalized="$(tr '\r' '\n' < /tmp/android-apk-build.log | sed -r 's/\x1B\[[0-9;]*[mK]//g')"
+            excerpt="$(printf '%s\n' "$normalized" | grep -iE 'error|failed|failure|exception|caused by|could not|cannot|not found|no such|BUILD FAILED|task .*FAILED' | tail -n 25 | paste -sd ' | ' -)"
+            if [ -z "$excerpt" ]; then excerpt="$(printf '%s\n' "$normalized" | tail -n 25 | paste -sd ' | ' -)"; fi
+            excerpt="${excerpt//'%'/'%25'}"
+            excerpt="${excerpt//$'\r'/'%0D'}"
+            echo "::error file=.github/workflows/windows-build.yml,line=2::Android APK build exit $status: $excerpt"
           fi
           exit "$status"
       - uses: actions/upload-artifact@v4

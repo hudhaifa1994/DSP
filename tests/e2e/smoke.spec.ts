@@ -25,11 +25,11 @@ test('card templates provide Arabic RTL, English LTR, and bilingual layouts', as
   await page.goto('/templates');
   await page.getByRole('button', { name: 'Cards', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Arabic · RTL' }).click();
+  await page.getByRole('button', { name: 'Arabic · RTL', exact: true }).click();
   await expect(page.getByText('ID Card — Studio · Arabic · RTL')).toBeVisible();
-  await page.getByRole('button', { name: 'English · LTR' }).click();
+  await page.getByRole('button', { name: 'English · LTR', exact: true }).click();
   await expect(page.getByText('ID Card — Studio · English · LTR')).toBeVisible();
-  await page.getByRole('button', { name: 'Arabic + English' }).click();
+  await page.getByRole('button', { name: 'Arabic + English', exact: true }).click();
   await expect(page.getByText('ID Card — Studio · Arabic + English')).toBeVisible();
 });
 

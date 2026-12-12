@@ -104,6 +104,7 @@ fn backup_database(app: tauri::AppHandle, state: State<'_, AppDb>) -> Result<Str
 }
 fn chrono_free_timestamp() -> String { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs().to_string() }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

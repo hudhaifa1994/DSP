@@ -13,7 +13,7 @@ test('home, template library, and editor save flow', async ({ page }) => {
   await expect(page.locator('canvas').first()).toBeVisible();
   await page.getByRole('button', { name: 'نص', exact: true }).click();
   await page.getByRole('button', { name: 'إضافة نص' }).click();
-  await expect(page.getByRole('textbox')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'نص', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'حفظ', exact: true }).click();
   const projects = await page.evaluate(() => JSON.parse(localStorage.getItem('dsp.projects') || '[]'));
   expect(projects.length).toBe(1);

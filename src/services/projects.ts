@@ -2,12 +2,14 @@
 import type { DesignDocument } from '../types/design';
 import { serializeDocument, deserializeDocument } from '../design-engine/serialize';
 import { createProjectPackage, openProjectPackage, isZipHeader, PROJECT_PACKAGE_LIMIT } from './projectPackage';
+import { deleteProjectRevisions, saveProjectRevision } from './projectHistory';
 const KEY = 'dsp.projects';
 export interface ProjectMeta { id: string; title: string; updatedAt: string; favorite: boolean; category: string; }
 export function listProjects(): ProjectMeta[] { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }
 export function saveProject(doc: DesignDocument): void {
   const savedDoc = { ...doc, updatedAt: new Date().toISOString() };
   localStorage.setItem(`dsp.project.${doc.id}`, serializeDocument(savedDoc));
+  void saveProjectRevision(savedDoc).catch(error => console.warn('Could not save project version snapshot:', error));
   const existing = listProjects().find(p => p.id === doc.id);
   const list = listProjects().filter(p => p.id !== doc.id);
   list.unshift({ id: doc.id, title: doc.title, updatedAt: savedDoc.updatedAt, favorite: existing?.favorite ?? false, category: existing?.category ?? 'General' });
@@ -17,7 +19,7 @@ export function saveProject(doc: DesignDocument): void {
   localStorage.setItem('dsp.recent', JSON.stringify([doc.id, ...recent.filter((id: string) => id !== doc.id)].slice(0, 20)));
 }
 export function loadProject(id: string): DesignDocument | null { const raw = localStorage.getItem(`dsp.project.${id}`); if (!raw) return null; try { return deserializeDocument(raw); } catch { return null; } }
-export function deleteProject(id: string) { localStorage.removeItem(`dsp.project.${id}`); localStorage.setItem(KEY, JSON.stringify(listProjects().filter(p => p.id !== id))); void import('./nativeStorage').then(({deleteNativeProject})=>deleteNativeProject(id)).catch(console.error); }
+export function deleteProject(id: string) { localStorage.removeItem(`dsp.project.${id}`); localStorage.setItem(KEY, JSON.stringify(listProjects().filter(p => p.id !== id))); void deleteProjectRevisions(id).catch(console.error); void import('./nativeStorage').then(({deleteNativeProject})=>deleteNativeProject(id)).catch(console.error); }
 export function toggleFavorite(id: string) { const list = listProjects().map(p => p.id === id ? { ...p, favorite: !p.favorite } : p); localStorage.setItem(KEY, JSON.stringify(list)); const meta=list.find(p=>p.id===id); const doc=loadProject(id); if(meta&&doc) void import('./nativeStorage').then(({persistNativeProject})=>persistNativeProject({...doc,updatedAt:new Date().toISOString()},meta)).catch(console.error); }
 export async function exportProjectFile(doc: DesignDocument): Promise<void> {
   const bytes=await createProjectPackage(doc);

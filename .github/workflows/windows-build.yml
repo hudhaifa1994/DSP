@@ -181,6 +181,42 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  publish-windows-release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/arena/bd8e7ac8-dsp' && contains(github.event.head_commit.message, '[publish-release]')
+    runs-on: ubuntu-latest
+    needs: [web-checks, windows-bundles]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+      - name: Prepare release installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          installer="$(find release-artifacts -type f -path '*/nsis/*.exe' -print -quit)"
+          msi="$(find release-artifacts -type f -path '*/msi/*.msi' -print -quit)"
+          test -n "$installer" || { echo 'NSIS setup executable not found in build artifacts.'; exit 1; }
+          test -n "$msi" || { echo 'MSI installer not found in build artifacts.'; exit 1; }
+          cp "$installer" release-assets/setup.exe
+          cp "$msi" release-assets/DesignStudioPro-1.0.0-x64.msi
+          sha256sum release-assets/* | tee release-assets/SHA256SUMS.txt
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.0.0 \
+            release-assets/setup.exe \
+            release-assets/DesignStudioPro-1.0.0-x64.msi \
+            release-assets/SHA256SUMS.txt \
+            --repo hudhaifa1994/DSP \
+            --target "$GITHUB_SHA" \
+            --title 'Design Studio Pro 1.0.0' \
+            --notes 'Windows x64 installers. setup.exe is an unsigned installer; Windows SmartScreen may display an unverified publisher warning. SHA-256 checksums are included.'
+
   android-apk:
     runs-on: ubuntu-22.04
     needs: web-checks

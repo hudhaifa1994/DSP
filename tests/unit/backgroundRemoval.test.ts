@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { removeBorderConnectedBackground } from '../../src/design-engine/backgroundRemoval';
+import { removeBorderConnectedBackground, removeConnectedColorBackground } from '../../src/design-engine/backgroundRemoval';
 
 function image(width: number, height: number, color: [number, number, number, number]): Uint8ClampedArray {
   const pixels = new Uint8ClampedArray(width * height * 4);
@@ -26,6 +26,18 @@ describe('flat background removal', () => {
     const result = removeBorderConnectedBackground(pixels, width, height, 0);
     expect(result.removedPixels).toBe(24);
     expect(pixels[(3 * width + 3) * 4 + 3]).toBe(255);
+  });
+
+  it('supports an explicit background color and feathers antialiased edge pixels', () => {
+    const pixels = image(3, 1, [0, 0, 255, 255]);
+    pixels.set([20, 20, 235, 255], 4);
+    pixels.set([255, 0, 0, 255], 8);
+    const result = removeConnectedColorBackground(pixels, 3, 1, [0, 0, 255], 0, 40);
+    expect(result.removedPixels).toBe(1);
+    expect(pixels[3]).toBe(0);
+    expect(pixels[7]).toBeGreaterThan(0);
+    expect(pixels[7]).toBeLessThan(255);
+    expect(pixels[11]).toBe(255);
   });
 
   it('validates image dimensions and pixel buffer size', () => {

@@ -26,7 +26,24 @@ export default function LeftSidebar() {
     { id: 'layers', label: t('layers'), icon: Layers },
   ];
   const addText = () => addObject(createObject({ type: 'text', name: 'Text', x: 100, y: 100, width: 300, height: 60, text: 'نص جديد', fontSize: 32, fontFamily: "'Tajawal'", fill: '#111827', direction: 'rtl' }));
-  const addShape = (kind: string) => addObject(createObject({ type: kind === 'circle' ? 'circle' : 'rect', name: kind, x: 150, y: 150, width: 160, height: 160, fill: '#2563eb', shapeKind: kind === 'rounded' ? 'rounded' : 'rect' }));
+  const addShape = (kind: string) => {
+    const shared = { name: kind, x: 150, y: 150, width: 160, height: 160, fill: '#2563eb' };
+    if (kind === 'circle') return addObject(createObject({ ...shared, type: 'circle' }));
+    if (kind === 'line') return addObject(createObject({ ...shared, type: 'line', fill: 'transparent', stroke: '#2563eb', strokeWidth: 4 }));
+    if (kind === 'rect' || kind === 'rounded') return addObject(createObject({ ...shared, type: 'rect', shapeKind: kind === 'rounded' ? 'rounded' : 'rect' }));
+    const paths: Record<string, string> = {
+      triangle: '<polygon points="50,4 96,94 4,94"/>', diamond: '<polygon points="50,3 97,50 50,97 3,50"/>',
+      pentagon: '<polygon points="50,3 98,38 80,96 20,96 2,38"/>', hexagon: '<polygon points="25,4 75,4 98,50 75,96 25,96 2,50"/>',
+      star: '<polygon points="50,2 61,36 97,36 68,57 79,94 50,72 21,94 32,57 3,36 39,36"/>',
+      heart: '<path d="M50 91 12 54C-8 31 8 7 29 9c10 0 17 6 21 14C57 15 64 9 74 9c21-2 37 22 17 45z"/>',
+      arrow: '<path d="M4 38h54V13l38 37-38 37V62H4z"/>',
+      chevron: '<path d="M10 10 50 50 10 90 30 98 78 50 30 2z"/>',
+      speech: '<path d="M8 10h84v62H48L24 94V72H8z"/>',
+      burst: '<polygon points="50,0 60,25 82,10 76,36 100,40 80,54 96,76 70,73 68,100 50,80 32,100 30,73 4,76 20,54 0,40 24,36 18,10 40,25"/>',
+    };
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="#2563eb">${paths[kind] || paths.star}</svg>`;
+    addObject(createObject({ ...shared, type: 'svg', svg }));
+  };
   const addIcon = (svg: string, name: string) => addObject(createObject({ type: 'svg', name, x: 200, y: 200, width: 80, height: 80, svg, fill: '#111827' }));
   const onImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return;
@@ -56,7 +73,7 @@ export default function LeftSidebar() {
         </div>}
         {tab === 'text' && <button className="btn w-full" onClick={addText}><Type size={14} /> {t('addText')}</button>}
         {tab === 'shapes' && <div className="grid grid-cols-3 gap-2">
-          {['rect', 'rounded', 'circle', 'line'].map(k => <button key={k} className="btn justify-center" onClick={() => addShape(k)}>{k}</button>)}
+          {['rect', 'rounded', 'circle', 'line', 'triangle', 'diamond', 'pentagon', 'hexagon', 'star', 'heart', 'arrow', 'chevron', 'speech', 'burst'].map(k => <button key={k} title={`Add ${k}`} className="btn justify-center capitalize" onClick={() => addShape(k)}>{k}</button>)}
         </div>}
         {tab === 'icons' && <div className="grid grid-cols-4 gap-2">
           {ICON_LIBRARY.map(ic => <button key={ic.id} title={ic.name} className="border rounded p-2 hover:border-blue-500" onClick={() => addIcon(ic.svg, ic.name)} dangerouslySetInnerHTML={{ __html: ic.svg }} />)}

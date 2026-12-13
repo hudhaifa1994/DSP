@@ -28,9 +28,10 @@ export function runPreflight(doc: DesignDocument, dpi = 300, bleedMm = 0, pageSc
 
   for (const page of pages) {
     const pageName = pageScope === 'all' ? page.name : undefined;
-    const report = (issue: Omit<PreflightIssue, 'pageName'>) => issues.push({ ...issue, ...(pageName ? { pageName } : {}) });
+    const report = (issue: Omit<PreflightIssue, 'pageName'>) => issues.push({ ...issue, params: { pageId: page.id, ...issue.params }, ...(pageName ? { pageName } : {}) });
 
     for (const object of page.objects) {
+      const reportObject = (issue: Omit<PreflightIssue, 'pageName'>) => report({ ...issue, params: { objectId: object.id, ...issue.params } });
       const radians = (object.rotation || 0) * Math.PI / 180;
       const rotatedWidth = Math.abs(object.width * Math.cos(radians)) + Math.abs(object.height * Math.sin(radians));
       const rotatedHeight = Math.abs(object.width * Math.sin(radians)) + Math.abs(object.height * Math.cos(radians));
@@ -39,25 +40,25 @@ export function runPreflight(doc: DesignDocument, dpi = 300, bleedMm = 0, pageSc
       const left = centerX - rotatedWidth / 2;
       const top = centerY - rotatedHeight / 2;
       if (left < -bleedPx || top < -bleedPx || left + rotatedWidth > page.width + bleedPx || top + rotatedHeight > page.height + bleedPx) {
-        report({ level: 'warning', code: 'outsidePage', message: `Object "${object.name}" extends outside page bounds`, params: { name: object.name } });
+        reportObject({ level: 'warning', code: 'outsidePage', message: `Object "${object.name}" extends outside page bounds`, params: { name: object.name } });
       }
 
       if (object.type === 'text') {
         const text = object.text || '';
         const hasArabic = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/u.test(text);
         if (hasArabic && object.direction !== 'rtl') {
-          report({ level: 'warning', code: 'arabicDirection', message: `Arabic text "${object.name}" is not set to right-to-left direction`, params: { name: object.name } });
+          reportObject({ level: 'warning', code: 'arabicDirection', message: `Arabic text "${object.name}" is not set to right-to-left direction`, params: { name: object.name } });
         }
         if (/\{\{\s*[\w.-]+\s*\}\}/u.test(text)) {
-          report({ level: 'warning', code: 'unresolvedPlaceholder', message: `Text "${object.name}" still contains an unresolved data placeholder`, params: { name: object.name } });
+          reportObject({ level: 'warning', code: 'unresolvedPlaceholder', message: `Text "${object.name}" still contains an unresolved data placeholder`, params: { name: object.name } });
         }
         if (object.fontSize !== undefined && object.fontSize * 0.75 < 6) {
-          report({ level: 'warning', code: 'smallText', message: `Text "${object.name}" is smaller than 6 pt at print size`, params: { name: object.name } });
+          reportObject({ level: 'warning', code: 'smallText', message: `Text "${object.name}" is smaller than 6 pt at print size`, params: { name: object.name } });
         }
         if (object.fontFamily) {
           const family = normalizeFontFamily(object.fontFamily.split(',')[0]);
           if (!knownFonts.has(family) && !GENERIC_FONTS.has(family)) {
-            report({ level: 'warning', code: 'fontNotBundled', message: `Font "${family}" is not bundled in the app; verify it is available before export`, params: { name: family } });
+            reportObject({ level: 'warning', code: 'fontNotBundled', message: `Font "${family}" is not bundled in the app; verify it is available before export`, params: { name: family } });
           }
         }
       }
@@ -66,7 +67,7 @@ export function runPreflight(doc: DesignDocument, dpi = 300, bleedMm = 0, pageSc
         const sourcePixels = object.imageWidth || object.width;
         const effectiveDpi = sourcePixels / (object.width / 96);
         if (effectiveDpi < safeDpi) {
-          report({ level: 'warning', code: 'lowResolution', message: `Image "${object.name}" is approximately ${Math.round(effectiveDpi)} DPI at output size (target ${safeDpi} DPI)`, params: { name: object.name, actual: Math.round(effectiveDpi), target: safeDpi } });
+          reportObject({ level: 'warning', code: 'lowResolution', message: `Image "${object.name}" is approximately ${Math.round(effectiveDpi)} DPI at output size (target ${safeDpi} DPI)`, params: { name: object.name, actual: Math.round(effectiveDpi), target: safeDpi } });
         }
       }
     }

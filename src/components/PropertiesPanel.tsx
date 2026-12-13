@@ -2,16 +2,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ImageCropDialog from './ImageCropDialog';
+import BackgroundRemovalDialog from './BackgroundRemovalDialog';
 import { useEditorStore } from '../stores/editorStore';
 import { allFonts } from '../modules/typography/fonts';
 import { BRAND_PALETTES } from '../design-engine/color';
-import { removeFlatBackground } from '../services/backgroundRemoval';
 
 export default function PropertiesPanel() {
   const [cropOpen,setCropOpen]=useState(false);
-  const [removalTolerance,setRemovalTolerance]=useState(55);
-  const [removingBackground,setRemovingBackground]=useState(false);
-  const [backgroundStatus,setBackgroundStatus]=useState('');
+  const [backgroundOpen,setBackgroundOpen]=useState(false);
   const { t } = useTranslation();
   const doc = useEditorStore(s => s.doc);
   const selectedIds = useEditorStore(s => s.selectedIds);
@@ -23,25 +21,6 @@ export default function PropertiesPanel() {
     <label className="flex items-center justify-between gap-2 py-1"><span>{label}</span>
       <input type="number" className="input w-24" value={Math.round(value)} onChange={e => onChange(Number(e.target.value))} /></label>
   );
-  const removeBackground = async () => {
-    if (obj.type !== 'image' || !obj.src || removingBackground) return;
-    setRemovingBackground(true); setBackgroundStatus('');
-    try {
-      const result = await removeFlatBackground(obj.src, removalTolerance);
-      const originalSrc = obj.imageOriginalSrc || obj.src;
-      updateObject(obj.id, {
-        src: result.dataUrl,
-        imageWidth: obj.imageWidth || obj.originalImageWidth || obj.width,
-        imageHeight: obj.imageHeight || obj.originalImageHeight || obj.height,
-        imageOriginalSrc: originalSrc,
-        originalImageWidth: obj.originalImageWidth || obj.imageWidth || obj.width,
-        originalImageHeight: obj.originalImageHeight || obj.imageHeight || obj.height,
-      });
-      const percentage = result.totalPixels ? Math.round(result.removedPixels / result.totalPixels * 100) : 0;
-      setBackgroundStatus(`Removed background from about ${percentage}% of pixels. Use Restore original to undo.`);
-    } catch (error) { setBackgroundStatus(`Background removal failed: ${String(error)}`); }
-    finally { setRemovingBackground(false); }
-  };
   return (
     <>
     <aside className="w-72 border-s border-neutral-200 dark:border-neutral-700 p-3 text-sm overflow-y-auto">
@@ -76,9 +55,8 @@ export default function PropertiesPanel() {
           </select></label>
       </>}
       {obj.type === 'image' && <div className="mt-3"><h4 className="font-semibold mb-2">Image tools</h4><div className="flex gap-2 mb-3"><button className="btn" onClick={()=>setCropOpen(true)}>Crop…</button>{obj.imageOriginalSrc&&<button className="btn" onClick={()=>updateObject(obj.id,{src:obj.imageOriginalSrc,imageWidth:obj.originalImageWidth,imageHeight:obj.originalImageHeight,imageOriginalSrc:undefined,originalImageWidth:undefined,originalImageHeight:undefined})}>Restore original</button>}</div>
-        <label className="block mb-2"><span className="flex justify-between"><span>Flat background tolerance</span><span>{removalTolerance}</span></span><input className="w-full" type="range" min="0" max="255" step="5" value={removalTolerance} onChange={e=>setRemovalTolerance(Number(e.target.value))}/></label>
-        <button className="btn mb-2" disabled={removingBackground} onClick={()=>void removeBackground()}>{removingBackground?'Removing background…':'Remove flat background'}</button>
-        {backgroundStatus&&<p role="status" className="text-xs mb-3 break-words">{backgroundStatus}</p>}
+        <p className="text-xs text-neutral-500 mb-2">Sample the backdrop, refine edge softness, and inspect a transparent preview before applying. This color-key tool is not AI subject segmentation.</p>
+        <button className="btn mb-2" onClick={()=>setBackgroundOpen(true)}>Open background cleanup…</button>
         <h4 className="font-semibold mb-2">Adjustments</h4>
         {(['brightness','contrast','saturation','blur'] as const).map(key=><label key={key} className="block mb-2"><span className="flex justify-between"><span className="capitalize">{key}</span><span>{(obj.imageAdjustments?.[key]||0).toFixed(2)}</span></span><input className="w-full" type="range" min={key==='blur'?0:-1} max="1" step="0.05" value={obj.imageAdjustments?.[key]||0} onChange={e=>updateObject(obj.id,{imageAdjustments:{brightness:0,contrast:0,saturation:0,blur:0,...obj.imageAdjustments,[key]:Number(e.target.value)}})}/></label>)}
         <button className="btn" onClick={()=>updateObject(obj.id,{imageAdjustments:{brightness:0,contrast:0,saturation:0,blur:0}})}>Reset image adjustments</button>
@@ -90,6 +68,7 @@ export default function PropertiesPanel() {
       </div>
     </aside>
     {cropOpen&&obj.type==='image'&&<ImageCropDialog object={obj} onCancel={()=>setCropOpen(false)} onApply={patch=>{updateObject(obj.id,patch);setCropOpen(false)}}/>}
+    {backgroundOpen&&obj.type==='image'&&obj.src&&<BackgroundRemovalDialog src={obj.src} onCancel={()=>setBackgroundOpen(false)} onApply={result=>{updateObject(obj.id,{src:result.dataUrl,imageWidth:obj.imageWidth||obj.originalImageWidth||obj.width,imageHeight:obj.imageHeight||obj.originalImageHeight||obj.height,imageOriginalSrc:obj.imageOriginalSrc||obj.src,originalImageWidth:obj.originalImageWidth||obj.imageWidth||obj.width,originalImageHeight:obj.originalImageHeight||obj.imageHeight||obj.height});setBackgroundOpen(false)}}/>}
     </>
   );
 }

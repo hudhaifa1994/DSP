@@ -16,6 +16,9 @@ describe('print preflight', () => {
     const messages = runPreflight(doc).map(issue => issue.message);
     expect(messages).toContain('Text "Recipient" still contains an unresolved data placeholder');
     expect(messages).toContain('Text "Recipient" is smaller than 6 pt at print size');
+    const issue = runPreflight(doc).find(item => item.code === 'unresolvedPlaceholder');
+    expect(issue?.params?.objectId).toBe(doc.pages[0].objects[0].id);
+    expect(issue?.params?.pageId).toBe(doc.pages[0].id);
   });
 
   it('detects objects whose rotation carries them beyond page edges', () => {

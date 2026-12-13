@@ -10,7 +10,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-export async function removeFlatBackground(src: string, tolerance: number): Promise<BackgroundRemovalOutput> {
+export async function removeFlatBackground(src: string, tolerance: number, softness = 18, backgroundColor?: string): Promise<BackgroundRemovalOutput> {
   if (typeof Worker === 'undefined') throw new Error('Background removal is not supported in this environment');
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('../workers/backgroundRemoval.worker.ts', import.meta.url), { type: 'module' });
@@ -32,6 +32,6 @@ export async function removeFlatBackground(src: string, tolerance: number): Prom
       } catch (error) { reject(error); }
     };
     worker.onerror = event => fail(new Error(event.message || 'Background-removal worker failed'));
-    worker.postMessage({ src, tolerance });
+    worker.postMessage({ src, tolerance, softness, backgroundColor });
   });
 }

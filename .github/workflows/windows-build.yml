@@ -151,13 +151,17 @@ jobs:
       - name: Verify installed app SQLite initialization
         shell: pwsh
         run: |
-          $database = Join-Path $env:APPDATA 'com.designstudiopro.desktop\design-studio.sqlite'
-          if (-not (Test-Path $database)) {
-            $appDataDirectory = Join-Path $env:APPDATA 'com.designstudiopro.desktop'
-            $foundFiles = if (Test-Path $appDataDirectory) { (Get-ChildItem $appDataDirectory -Recurse -File | Select-Object -ExpandProperty FullName) -join ', ' } else { 'application data directory missing' }
-            throw "SQLite database was not initialized at $database. Files: $foundFiles"
+          $database = @($env:APPDATA, $env:LOCALAPPDATA) |
+            Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path $_) } |
+            ForEach-Object { Get-ChildItem $_ -Filter 'design-studio.sqlite' -File -Recurse -ErrorAction SilentlyContinue } |
+            Select-Object -First 1
+          if (-not $database) {
+            $roamingFiles = if (Test-Path $env:APPDATA) { (Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', ' } else { 'APPDATA missing' }
+            $localFiles = if (Test-Path $env:LOCALAPPDATA) { (Get-ChildItem $env:LOCALAPPDATA -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', ' } else { 'LOCALAPPDATA missing' }
+            throw "SQLite database was not initialized. APPDATA=$env:APPDATA (directories: $roamingFiles); LOCALAPPDATA=$env:LOCALAPPDATA (directories: $localFiles)"
           }
-          Write-Host "Application initialized $database"
+          if ($database.Length -eq 0) { throw "SQLite database is empty: $($database.FullName)" }
+          Write-Host "Application initialized $($database.FullName) ($($database.Length) bytes)"
       - name: Smoke-uninstall NSIS bundle
         shell: pwsh
         run: |

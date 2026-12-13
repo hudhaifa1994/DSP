@@ -137,19 +137,27 @@ jobs:
           Set-Content -Path (Join-Path $env:RUNNER_TEMP 'dsp-smoke-install-dir.txt') -Value $installDir
           Set-Content -Path (Join-Path $env:RUNNER_TEMP 'dsp-smoke-app-exe.txt') -Value $appExecutable.FullName
           Write-Host "Installer succeeded; executable: $($appExecutable.Name)"
-      - name: Smoke-launch app and verify local database creation
+      - name: Smoke-launch installed app
         shell: pwsh
         run: |
-          $installDir = (Get-Content (Join-Path $env:RUNNER_TEMP 'dsp-smoke-install-dir.txt') -Raw).Trim()
           $appExecutable = (Get-Content (Join-Path $env:RUNNER_TEMP 'dsp-smoke-app-exe.txt') -Raw).Trim()
           Write-Host "Launching $appExecutable"
           $app = Start-Process -FilePath $appExecutable -PassThru
           Start-Sleep -Seconds 8
           if ($app.HasExited) { throw "Application exited during startup with code $($app.ExitCode)." }
           Stop-Process -Id $app.Id -Force
-          $database = Get-ChildItem $env:APPDATA -Filter 'design-studio.sqlite' -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $database) { throw "Application launched but database was not found under $env:APPDATA. Expected app data under $env:APPDATA\com.designstudiopro.desktop." }
-          Write-Host "Application stayed alive and initialized $($database.FullName)"
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'dsp-smoke-app-launched.txt') -Value 'yes'
+          Write-Host 'Installed desktop process remained running for eight seconds.'
+      - name: Verify installed app SQLite initialization
+        shell: pwsh
+        run: |
+          $database = Join-Path $env:APPDATA 'com.designstudiopro.desktop\design-studio.sqlite'
+          if (-not (Test-Path $database)) {
+            $appDataDirectory = Join-Path $env:APPDATA 'com.designstudiopro.desktop'
+            $foundFiles = if (Test-Path $appDataDirectory) { (Get-ChildItem $appDataDirectory -Recurse -File | Select-Object -ExpandProperty FullName) -join ', ' } else { 'application data directory missing' }
+            throw "SQLite database was not initialized at $database. Files: $foundFiles"
+          }
+          Write-Host "Application initialized $database"
       - name: Smoke-uninstall NSIS bundle
         shell: pwsh
         run: |

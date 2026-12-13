@@ -1,0 +1,70 @@
+name: dsp-certificate-verification
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: verification-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8787
+      CERTIFICATE_ISSUER_ID: ${CERTIFICATE_ISSUER_ID:?Set CERTIFICATE_ISSUER_ID in .env}
+      CERTIFICATE_PUBLIC_URL: https://${CERTIFICATE_DOMAIN:?Set CERTIFICATE_DOMAIN in .env}
+      CERTIFICATE_ALLOWED_ORIGINS: ${CERTIFICATE_ALLOWED_ORIGINS:-}
+      CERTIFICATE_TRUST_PROXY: "1"
+      CERTIFICATE_DATA_PATH: /data/certificates.json
+      CERTIFICATE_API_TOKEN_FILE: /run/secrets/admin_token
+      CERTIFICATE_SIGNING_PRIVATE_KEY_FILE: /run/secrets/issuer_private_key
+    secrets:
+      - admin_token
+      - issuer_private_key
+    volumes:
+      - certificate_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      CERTIFICATE_DOMAIN: ${CERTIFICATE_DOMAIN:?Set CERTIFICATE_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+
+secrets:
+  admin_token:
+    file: ${CERTIFICATE_API_TOKEN_FILE:?Set CERTIFICATE_API_TOKEN_FILE in .env}
+  issuer_private_key:
+    file: ${CERTIFICATE_SIGNING_PRIVATE_KEY_FILE:?Set CERTIFICATE_SIGNING_PRIVATE_KEY_FILE in .env}
+
+volumes:
+  certificate_data:
+  caddy_data:
+  caddy_config:

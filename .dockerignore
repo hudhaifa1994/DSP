@@ -1,0 +1,10 @@
+node_modules
+.git
+.env
+.env.*
+issuer-keys
+verification-service/data
+verification-service/secrets
+src-tauri/target
+src-tauri/gen
+dist

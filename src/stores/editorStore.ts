@@ -8,7 +8,7 @@ interface EditorState {
   doc: DesignDocument;
   selectedIds: string[];
   zoom: number;
-  showGrid: boolean; showGuides: boolean; showSafeArea: boolean; showBleed: boolean;
+  showGrid: boolean; showGuides: boolean; showSafeArea: boolean; showBleed: boolean; showCropMarks: boolean;
   dirty: boolean; lastSaved: string | null;
   history: HistoryStack<DesignDocument>;
   setDoc: (doc: DesignDocument, pushHistory?: boolean) => void;
@@ -18,13 +18,13 @@ interface EditorState {
   removeObjects: (ids: string[]) => void;
   setSelected: (ids: string[]) => void;
   setZoom: (z: number) => void;
-  toggle: (key: 'showGrid' | 'showGuides' | 'showSafeArea' | 'showBleed') => void;
+  toggle: (key: 'showGrid' | 'showGuides' | 'showSafeArea' | 'showBleed' | 'showCropMarks') => void;
   undo: () => void; redo: () => void;
   markSaved: () => void;
 }
 export const useEditorStore = create<EditorState>((set, get) => ({
   doc: createDocument(), selectedIds: [], zoom: 1,
-  showGrid: true, showGuides: true, showSafeArea: false, showBleed: false,
+  showGrid: true, showGuides: true, showSafeArea: false, showBleed: false, showCropMarks: false,
   dirty: false, lastSaved: null, history: new HistoryStack<DesignDocument>(80),
   setDoc: (doc, pushHistory = true) => { const s = get(); if (pushHistory) s.history.push(s.doc); set({ doc, dirty: true }); },
   updateObject: (id, patch) => { const s = get(); const doc = structuredClone(s.doc); const page = doc.pages.find(p => p.id === doc.activePageId)!; const obj = page.objects.find(o => o.id === id); if (obj) { s.history.push(s.doc); Object.assign(obj, patch); } set({ doc, dirty: true }); },

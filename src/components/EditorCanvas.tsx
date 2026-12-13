@@ -12,6 +12,8 @@ export default function EditorCanvas() {
   const zoom = useEditorStore(s => s.zoom);
   const showGrid = useEditorStore(s => s.showGrid);
   const showSafeArea = useEditorStore(s => s.showSafeArea);
+  const showBleed = useEditorStore(s => s.showBleed);
+  const showCropMarks = useEditorStore(s => s.showCropMarks);
   const selectedIds = useEditorStore(s => s.selectedIds);
   const setSelected = useEditorStore(s => s.setSelected);
   const updateObject = useEditorStore(s => s.updateObject);
@@ -72,6 +74,17 @@ export default function EditorCanvas() {
       <div className="relative shadow-2xl" style={{ transform: `scale(${zoom})`, transformOrigin: 'center' }}>
         <canvas ref={canvasRef} />
         {showSafeArea && <div className="absolute pointer-events-none border border-dashed border-red-500/70" style={{ inset: '5%' }} />}
+        {(showBleed || showCropMarks) && (() => {
+          const bleed = 3 / 25.4 * 96;
+          const mark = 8 / 25.4 * 96;
+          const w = page.width;
+          const h = page.height;
+          const cropPath = `M ${-mark} 0 H -1 M 0 ${-mark} V -1 M ${w + 1} 0 H ${w + mark} M ${w} ${-mark} V -1 M ${-mark} ${h} H -1 M 0 ${h + 1} V ${h + mark} M ${w + 1} ${h} H ${w + mark} M ${w} ${h + 1} V ${h + mark}`;
+          return <svg aria-hidden="true" className="absolute pointer-events-none overflow-visible" style={{ left: -bleed, top: -bleed, width: `calc(100% + ${bleed * 2}px)`, height: `calc(100% + ${bleed * 2}px)` }} viewBox={`${-bleed} ${-bleed} ${w + bleed * 2} ${h + bleed * 2}`} preserveAspectRatio="none">
+            {showBleed && <rect x={-bleed} y={-bleed} width={w + bleed * 2} height={h + bleed * 2} fill="none" stroke="#2563eb" strokeDasharray="4 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+            {showCropMarks && <path d={cropPath} fill="none" stroke="#111827" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+          </svg>;
+        })()}
       </div>
     </div>
   );

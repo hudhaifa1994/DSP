@@ -19,11 +19,25 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
+      - run: npm audit --audit-level=low
       - run: npm run build
       - run: npm test
+      - run: npm run test:verification
       - run: npm run test:db
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  rust-security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Resolve Rust dependencies
+        run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked --version 0.23.0
+      - name: Audit Rust dependencies
+        run: cargo audit --file src-tauri/Cargo.lock
 
   windows-bundles:
     runs-on: windows-2022
@@ -43,9 +57,69 @@ jobs:
       - run: npm ci
       - run: cargo test --manifest-path src-tauri/Cargo.toml --lib
       - run: npm run tauri -- build --bundles nsis,msi
+      - name: Sign Windows installers when a signing certificate is configured
+        id: signing
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
+          WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          $installers = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Extension -in @('.exe', '.msi') })
+          if ($installers.Count -eq 0) { throw 'No Windows installers were produced.' }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_BASE64) -and [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
+            'status=unsigned' >> $env:GITHUB_OUTPUT
+            Write-Host 'No Authenticode certificate configured; uploading unsigned CI artifacts.'
+            exit 0
+          }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_BASE64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
+            throw 'Both Windows signing secrets must be configured together.'
+          }
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'dsp-signing-certificate.pfx'
+          try {
+            [System.IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE_BASE64))
+            $signTool = Get-Command signtool.exe -ErrorAction SilentlyContinue
+            if (-not $signTool) {
+              $signTool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe -ErrorAction Stop |
+                Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName | Select-Object -Last 1
+            }
+            if (-not $signTool) { throw 'Windows SDK signtool.exe was not found.' }
+            $signToolPath = if ($signTool.Source) { $signTool.Source } else { $signTool.FullName }
+            foreach ($installer in $installers) {
+              & $signToolPath sign /fd SHA256 /f $certificatePath /p $env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $installer.FullName
+              if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed for $($installer.Name)." }
+              & $signToolPath verify /pa /all $installer.FullName
+              if ($LASTEXITCODE -ne 0) { throw "Authenticode verification failed for $($installer.Name)." }
+            }
+            'status=signed' >> $env:GITHUB_OUTPUT
+          } finally {
+            Remove-Item $certificatePath -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:\WINDOWS_SIGNING_CERTIFICATE_BASE64 -ErrorAction SilentlyContinue
+            Remove-Item Env:\WINDOWS_SIGNING_CERTIFICATE_PASSWORD -ErrorAction SilentlyContinue
+          }
+      - name: Smoke-install and launch NSIS bundle
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*.exe' -File | Select-Object -First 1
+          if (-not $installer) { throw 'NSIS installer was not produced.' }
+          $installDir = Join-Path $env:RUNNER_TEMP 'DesignStudioPro-SmokeInstall'
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "NSIS installer exited with code $($install.ExitCode)." }
+          $appExecutable = Join-Path $installDir 'design-studio-pro.exe'
+          if (-not (Test-Path $appExecutable)) { throw 'Installed application executable was not found.' }
+          $app = Start-Process -FilePath $appExecutable -PassThru
+          Start-Sleep -Seconds 8
+          if ($app.HasExited) { throw "Application exited during startup with code $($app.ExitCode)." }
+          Stop-Process -Id $app.Id -Force
+          $database = Get-ChildItem $env:APPDATA -Filter 'design-studio.sqlite' -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $database) { throw 'The installed application did not initialize its local SQLite database.' }
+          $uninstaller = Get-ChildItem $installDir -Filter 'un*.exe' -File | Select-Object -First 1
+          if (-not $uninstaller) { throw 'NSIS uninstaller was not found.' }
+          $uninstall = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "NSIS uninstaller exited with code $($uninstall.ExitCode)." }
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
       - uses: actions/upload-artifact@v4
         with:
-          name: DesignStudioPro-Windows-x64-unsigned
+          name: DesignStudioPro-Windows-x64-${{ steps.signing.outputs.status }}
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Certificate verification</title>
+    <link rel="stylesheet" href="/assets/verify.css">
+    <script type="module" src="/assets/verify.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="brand"><span class="mark" aria-hidden="true">✓</span><div><p class="eyebrow" data-i18n="eyebrow">DSP · CREDENTIAL CHECK</p><h1 data-i18n="title">Certificate verification</h1></div></header>
+      <section class="card" aria-live="polite">
+        <div id="state" class="state pending"><span class="dot"></span><span id="state-label" data-i18n="checking">Checking signed record…</span></div>
+        <p id="intro" class="muted" data-i18n="intro">The signature is checked against the key served by this registry. Issuer identity must be authenticated independently.</p>
+        <dl id="details" class="details" hidden>
+          <div><dt data-i18n="number">Certificate number</dt><dd id="number"></dd></div>
+          <div><dt data-i18n="beneficiary">Recipient</dt><dd id="beneficiary"></dd></div>
+          <div><dt data-i18n="organization">Organization</dt><dd id="organization"></dd></div>
+          <div><dt data-i18n="issued">Issue date</dt><dd id="issued"></dd></div>
+          <div><dt data-i18n="issuer">Issuer</dt><dd id="issuer"></dd></div>
+          <div><dt data-i18n="signature">Signature key fingerprint</dt><dd id="fingerprint" class="fingerprint"></dd></div>
+        </dl>
+      </section>
+      <p class="notice" data-i18n="trustNote">For high-trust use, compare the fingerprint with one published independently by the issuing organization. This page alone is not proof of identity.</p>
+      <footer data-i18n="footer">Design Studio Pro · signed certificate registry</footer>
+    </main>
+  </body>
+</html>

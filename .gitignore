@@ -13,3 +13,7 @@ src-tauri/gen/
 Thumbs.db
 .env
 .env.*
+!**/.env.example
+issuer-keys/
+verification-service/data/
+verification-service/secrets/

@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import * as XLSX from '@e965/xlsx';
 import { normalizeSpreadsheetRows } from '../services/spreadsheet';
 
 self.onmessage = (event: MessageEvent<{ buffer: ArrayBuffer; sheetName?: string }>) => {

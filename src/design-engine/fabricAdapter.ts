@@ -48,7 +48,7 @@ export async function objectToFabric(obj: DesignObject): Promise<fabric.FabricOb
   return new fabric.Rect({ ...base, width: obj.width, height: obj.height, fill: obj.fill, stroke: obj.stroke, strokeWidth: obj.strokeWidth });
 }
 
-export async function renderPageToCanvas(canvas: fabric.Canvas, page: DesignPage, isCurrent: () => boolean = () => true) {
+export async function renderPageToCanvas(canvas: fabric.StaticCanvas, page: DesignPage, isCurrent: () => boolean = () => true) {
   const prepared: fabric.FabricObject[] = [];
   for (const obj of page.objects) {
     if (!obj.visible) continue;

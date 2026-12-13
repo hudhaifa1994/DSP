@@ -37,7 +37,33 @@ jobs:
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked --version 0.23.0
       - name: Audit Rust dependencies
-        run: cargo audit --file src-tauri/Cargo.lock
+        shell: bash
+        run: |
+          set +e
+          cargo audit --file src-tauri/Cargo.lock --json > cargo-audit.json
+          audit_status=$?
+          python3 - cargo-audit.json <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          try:
+              report = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
+          except Exception as error:
+              print(f'::error title=Rust dependency audit::Could not parse cargo-audit report: {error}')
+              raise SystemExit(0)
+
+          for finding in report.get('vulnerabilities', {}).get('list', []):
+              advisory = finding.get('advisory', {})
+              package = finding.get('package', {})
+              advisory_id = advisory.get('id', 'unknown advisory')
+              name = package.get('name', 'unknown crate')
+              version = package.get('version', 'unknown version')
+              title = ' '.join(str(advisory.get('title', '')).split()).replace('%', '%25').replace(':', '%3A')
+              url = str(advisory.get('url', '')).replace('%', '%25').replace(':', '%3A')
+              print(f'::error title=RustSec {advisory_id}::{name}@{version}: {title} {url}')
+          PY
+          exit "$audit_status"
 
   windows-bundles:
     runs-on: windows-2022
@@ -96,27 +122,44 @@ jobs:
             Remove-Item Env:\WINDOWS_SIGNING_CERTIFICATE_BASE64 -ErrorAction SilentlyContinue
             Remove-Item Env:\WINDOWS_SIGNING_CERTIFICATE_PASSWORD -ErrorAction SilentlyContinue
           }
-      - name: Smoke-install and launch NSIS bundle
+      - name: Smoke-install NSIS bundle
+        id: smoke-install
         shell: pwsh
         run: |
           $installer = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*.exe' -File | Select-Object -First 1
           if (-not $installer) { throw 'NSIS installer was not produced.' }
           $installDir = Join-Path $env:RUNNER_TEMP 'DesignStudioPro-SmokeInstall'
+          Write-Host "Installing $($installer.Name) to $installDir"
           $install = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "NSIS installer exited with code $($install.ExitCode)." }
-          $appExecutable = Join-Path $installDir 'design-studio-pro.exe'
-          if (-not (Test-Path $appExecutable)) { throw 'Installed application executable was not found.' }
+          $appExecutable = Get-ChildItem $installDir -Filter '*.exe' -File | Where-Object { $_.Name -notmatch '^un' } | Select-Object -First 1
+          if (-not $appExecutable) { throw "No application executable found in $installDir. Installed files: $((Get-ChildItem $installDir -Name -ErrorAction SilentlyContinue) -join ', ')" }
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'dsp-smoke-install-dir.txt') -Value $installDir
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'dsp-smoke-app-exe.txt') -Value $appExecutable.FullName
+          Write-Host "Installer succeeded; executable: $($appExecutable.Name)"
+      - name: Smoke-launch app and verify local database creation
+        shell: pwsh
+        run: |
+          $installDir = (Get-Content (Join-Path $env:RUNNER_TEMP 'dsp-smoke-install-dir.txt') -Raw).Trim()
+          $appExecutable = (Get-Content (Join-Path $env:RUNNER_TEMP 'dsp-smoke-app-exe.txt') -Raw).Trim()
+          Write-Host "Launching $appExecutable"
           $app = Start-Process -FilePath $appExecutable -PassThru
           Start-Sleep -Seconds 8
           if ($app.HasExited) { throw "Application exited during startup with code $($app.ExitCode)." }
           Stop-Process -Id $app.Id -Force
           $database = Get-ChildItem $env:APPDATA -Filter 'design-studio.sqlite' -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $database) { throw 'The installed application did not initialize its local SQLite database.' }
+          if (-not $database) { throw "Application launched but database was not found under $env:APPDATA. Expected app data under $env:APPDATA\com.designstudiopro.desktop." }
+          Write-Host "Application stayed alive and initialized $($database.FullName)"
+      - name: Smoke-uninstall NSIS bundle
+        shell: pwsh
+        run: |
+          $installDir = (Get-Content (Join-Path $env:RUNNER_TEMP 'dsp-smoke-install-dir.txt') -Raw).Trim()
           $uninstaller = Get-ChildItem $installDir -Filter 'un*.exe' -File | Select-Object -First 1
-          if (-not $uninstaller) { throw 'NSIS uninstaller was not found.' }
+          if (-not $uninstaller) { throw "NSIS uninstaller was not found in $installDir." }
           $uninstall = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "NSIS uninstaller exited with code $($uninstall.ExitCode)." }
           if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+          Write-Host 'NSIS silent uninstall completed.'
       - uses: actions/upload-artifact@v4
         with:
           name: DesignStudioPro-Windows-x64-${{ steps.signing.outputs.status }}

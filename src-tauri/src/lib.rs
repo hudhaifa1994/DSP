@@ -163,4 +163,24 @@ mod tests {
         let error = apply_migrations(&mut conn).unwrap_err();
         assert!(error.contains("newer than this app supports"));
     }
+
+    #[test]
+    fn init_db_creates_a_persistent_database_file() {
+        let path = std::env::temp_dir().join(format!(
+            "dsp-init-db-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let conn = init_db(&path).unwrap();
+        let version: i64 = conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, CURRENT_SCHEMA_VERSION);
+        drop(conn);
+        assert!(path.is_file());
+        fs::remove_file(path).unwrap();
+    }
 }
